@@ -5788,7 +5788,10 @@ class LoraSpec(BaseModel):
         ..., min_length = 1, max_length = 512, description = "LoRA discovery id (repo id or local stem)"
     )
     weight: float = Field(
-        1.0, ge = 0.0, le = 2.0, description = "Adapter strength; 0 disables, 1.0 is full strength"
+        1.0,
+        ge = -2.0,
+        le = 2.0,
+        description = "Negative weights subtract the adapter delta, 0 disables it, and 1 is full strength",
     )
 
 

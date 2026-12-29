@@ -839,10 +839,10 @@ test("imported LoRAs stay within the request's count, id and weight bounds", () 
   assert.equal(recipeSettings({ prompt: "p", loras: many }, defaults).loras.length, 8);
   assert.deepEqual(
     recipeSettings(
-      { prompt: "p", loras: ["a:5", "b:-1", "org/c:d:0.5", `${"x".repeat(513)}:1`, ":1", "noweight", "e:NaN"] },
+      { prompt: "p", loras: ["a:5", "b:-1", "c:-3", "org/c:d:0.5", `${"x".repeat(513)}:1`, ":1", "noweight", "e:NaN"] },
       defaults,
     ).loras,
-    ["a:2", "b:0", "org/c:d:0.5"],
+    ["a:2", "b:-1", "c:-2", "org/c:d:0.5"],
   );
 });
 

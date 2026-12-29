@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { activeLoras } from "./lora-weights.ts";
+
 /** Matches diffusion_lora.LORA_RELOAD_REFUSAL. */
 export const LORA_RELOAD_REFUSAL = "lora-reload";
 export const LORA_RELOAD_TITLE = "This LoRA selection needs a reload";
@@ -54,14 +56,8 @@ export function bakesLorasAtLoad(status: LoraBakeStatus | null | undefined): boo
   return bakeScheme(status) !== null || (status.family ?? "").trim().toLowerCase() === H3_IMAGE_FAMILY;
 }
 
-function activePicks(loras: readonly LoraPick[]): LoraPick[] {
-  return loras
-    .map((l) => ({ id: l.id.trim(), weight: l.weight }))
-    .filter((l) => l.id && l.weight !== 0);
-}
-
 export function waitingLorasNote(loras: readonly LoraPick[]): string | null {
-  const names = activePicks(loras).map((l) => l.id.split(/[\\/]/).pop());
+  const names = activeLoras(loras).map((l) => l.id.split(/[\\/]/).pop());
   if (names.length === 0) return null;
   return `${names.length === 1 ? "LoRA" : "LoRAs"} still selected: ${names.join(", ")}`;
 }
@@ -72,7 +68,7 @@ export const LORA_MAY_FIT_NOTE =
 
 /** The backend can try these picks in the place of the loaded LoRAs; it refuses the ones that do not fit. */
 export function lorasMayFit(status: LoraBakeStatus | null | undefined, loras: readonly LoraPick[]): boolean {
-  return loraReloadReason(status, loras) !== null && activePicks(loras).length <= (status?.lora_slots ?? 0);
+  return loraReloadReason(status, loras) !== null && activeLoras(loras).length <= (status?.lora_slots ?? 0);
 }
 
 export function loraReloadReason(
@@ -82,7 +78,7 @@ export function loraReloadReason(
   if (!status?.loaded || status.supports_lora === false || !bakesLorasAtLoad(status)) return null;
   // Treating an unknown baked set as empty would reload on every click.
   if (status.baked_lora_specs == null) return null;
-  const picks = activePicks(loras);
+  const picks = activeLoras(loras);
   const baked = status.baked_lora_specs.filter((s) => s && s.id && s.weight !== 0);
   const h3 = (status.family ?? "").trim().toLowerCase() === H3_IMAGE_FAMILY;
   if (h3) {

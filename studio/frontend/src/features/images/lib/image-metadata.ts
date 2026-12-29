@@ -6,6 +6,7 @@ import {
   detailerRecordOf,
   type DetailerRecord,
 } from "./detailer.ts";
+import { clampLoraWeight } from "./lora-weights.ts";
 import { xyGridCellSize } from "../image-size.ts";
 import { parseHiresInfotext } from "./hires-choice.ts";
 import { SAMPLER_LABELS, SCHEDULE_LABELS } from "./sampler-choice.ts";
@@ -1194,14 +1195,14 @@ const seedOf = (v: unknown): number | null => {
   const n = int(v);
   return n !== undefined && n >= 0 ? n : null;
 };
-// Bounds follow the request's LoraSpec: id 1-512 chars, weight 0-2.
+// Bounds follow the request's LoraSpec: id 1-512 chars, weight -2 to 2.
 const loraOf = (v: unknown): string[] => {
   if (typeof v !== "string") return [];
   const at = v.lastIndexOf(":");
   const id = v.slice(0, at).trim();
   const weight = Number(v.slice(at + 1));
   if (at <= 0 || id.length > 512 || !Number.isFinite(weight)) return [];
-  return [`${id}:${Math.min(2, Math.max(0, weight))}`];
+  return [`${id}:${clampLoraWeight(weight)}`];
 };
 // The request rejects a repeated id: the first entry wins.
 const uniqueLoras = (loras: string[]): string[] => {
@@ -1382,7 +1383,7 @@ export function matchLoraTags(
       unmatched.push(name);
       continue;
     }
-    const w = Math.min(2, Math.max(0, weight));
+    const w = clampLoraWeight(weight);
     loras.push(`${hit.id}:${w}`);
     if (w !== weight)
       notes.push(`LoRA ${name} weight ${weight} (clamped to ${w})`);

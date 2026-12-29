@@ -296,8 +296,9 @@ def test_resolve_specs_drops_zero_weight(tmp_path, monkeypatch):
     d.mkdir()
     (d / "a.safetensors").write_bytes(b"x")
     monkeypatch.setattr(dl, "loras_dir", lambda: d)
-    out = dl.resolve_specs([("a", 0.0), ("a", 1.0)])
-    assert len(out) == 1 and out[0].weight == 1.0
+    out = dl.resolve_specs([("a", 0.0), ("a", -0.75)])
+    assert len(out) == 1 and out[0].weight == -0.75
+    assert dl.inject_prompt_tags("cat", out) == "cat <lora:a:-0.75>"
 
 
 def test_resolve_specs_maps_unknown_id_to_valueerror(tmp_path, monkeypatch):
@@ -353,13 +354,14 @@ def test_lora_spec_and_request_validation():
 
     assert DiffusionGenerateRequest(prompt = "x").loras is None
     req = DiffusionGenerateRequest(
-        prompt = "x", loras = [{"id": "a", "weight": 0.5}, {"id": "b", "weight": 1.0}]
+        prompt = "x", loras = [{"id": "a", "weight": -0.5}, {"id": "b", "weight": 1.0}]
     )
-    assert [l.id for l in req.loras] == ["a", "b"]
+    assert [(l.id, l.weight) for l in req.loras] == [("a", -0.5), ("b", 1.0)]
     with pytest.raises(Exception):
         LoraSpec(id = "a", weight = 3.0)
     with pytest.raises(Exception):
-        LoraSpec(id = "a", weight = -0.1)
+        LoraSpec(id = "a", weight = -2.1)
+    assert LoraSpec(id = "a", weight = -2).weight == -2
     assert LoraSpec(id = "a").weight == 1.0
     # Duplicates would load as suffixed adapters and stack past the weight bound.
     with pytest.raises(Exception):

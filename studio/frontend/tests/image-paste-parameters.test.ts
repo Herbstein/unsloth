@@ -209,7 +209,7 @@ test("LoRA tags select installed LoRAs by file name; the rest are named", () => 
   ];
   const m = matchLoraTags(
     [
-      { name: "add-detail-xl", weight: 0.8 },
+      { name: "add-detail-xl", weight: -0.8 },
       { name: "pixel_art", weight: 3 },
       { name: "krea2-retroanime", weight: 1 },
       { name: "missing", weight: 1 },
@@ -218,7 +218,7 @@ test("LoRA tags select installed LoRAs by file name; the rest are named", () => 
     available,
   );
   assert.deepEqual(m.loras, [
-    "add-detail-xl:0.8",
+    "add-detail-xl:-0.8",
     "styles/Pixel_Art.safetensors:2",
   ]);
   assert.deepEqual(m.unmatched, ["krea2-retroanime", "missing", "two"]);
@@ -230,7 +230,7 @@ test("LoRA tags select installed LoRAs by file name; the rest are named", () => 
   });
   const settings = recipeSettings({ prompt: "p", loras: m.loras }, DEFAULTS);
   assert.deepEqual(settings.loras, [
-    "add-detail-xl:0.8",
+    "add-detail-xl:-0.8",
     "styles/Pixel_Art.safetensors:2",
   ]);
 });

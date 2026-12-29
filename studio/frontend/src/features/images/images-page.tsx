@@ -588,6 +588,7 @@ import {
   shouldRunQueuedOversizedRetry,
 } from "./lib/memory-refusal";
 import { type WaitingForm, submittedForm, withModelDefaults } from "./lib/submitted-form";
+import { activeLoras, LORA_WEIGHT_MAX, LORA_WEIGHT_MIN } from "./lib/lora-weights";
 import { LORA_MAY_FIT_NOTE, LORA_RELOAD_ACTION, LORA_RELOAD_TITLE, LoraReloadRefusalError, isLoraEngineRefusal, loraReloadReason, lorasMayFit, waitingLorasNote } from "./lib/lora-reload";
 import { loraPresetRecipe, pickRecipe, type StepRecipe } from "./lib/lora-preset";
 import { generateGate, pickReleasedWhileNewest } from "./lib/generate-gate";
@@ -4388,9 +4389,7 @@ export function ImagesPage({
       if (!sameTarget && !preserveSelection) return [];
       // The engine refuses adapters on unsupported families, so a kept selection could not be cleared.
       if (sameTarget && status?.loaded && status.engine === "sd_cpp" && !status.supports_lora) return [];
-      return loras
-        .map((l) => ({ id: l.id.trim(), weight: l.weight }))
-        .filter((l) => l.id && l.weight > 0);
+      return activeLoras(loras);
     },
     [loras, status?.repo_id, status?.loaded, status?.engine, status?.supports_lora],
   );
@@ -6415,15 +6414,8 @@ export function ImagesPage({
         ...(exact !== null && exact !== prompt.trim() ? { prompt: exact, saved_prompt: prompt.trim() } : {}),
         ...condFields,
         ...detailerRequestField(detailerOn, detailerReady, detailerOptions),
-        // Gated on loraCapable: a restore can leave adapters in state.
-        loras: (() => {
-          if (!loraCapable) return undefined;
-          const active = loras
-            .map((l) => ({ id: l.id.trim(), weight: l.weight }))
-            .filter((l) => l.id && l.weight > 0);
-          // [] (not omitted): the server reads an omitted list as the load's adapters.
-          return active;
-        })(),
+        // Send [] when all rows are disabled. An omitted list inherits the load's adapters.
+        loras: loraCapable ? activeLoras(loras) : undefined,
         controlnet:
           controlnetCapable && controlnetId && controlImage && workflow === "create"
             ? {
@@ -9194,7 +9186,7 @@ export function ImagesPage({
                 {loraCapable && (
                   <PanelGroup
                     title="LoRAs"
-                    hint="Style or character adapters applied on top of the model. Pick one from Add LoRA, enter a Hugging Face repo id, or add a folder of LoRA files, then set the strength (1.0 = full effect, 0 disables). Stack several."
+                    hint="Style or character adapters applied on top of the model. Pick one from Add LoRA, enter a Hugging Face repo id, or add a folder of LoRA files, then set the strength from -2 to 2. Negative weights subtract the adapter's contribution, 0 disables it, and 1 applies it at full strength. You can stack several adapters."
                     action={loraFoldersButton}
                   >
                     <div className="space-y-2">
@@ -9251,8 +9243,8 @@ export function ImagesPage({
                           <PanelSlider
                             label="Weight"
                             value={sel.weight}
-                            min={0}
-                            max={2}
+                            min={LORA_WEIGHT_MIN}
+                            max={LORA_WEIGHT_MAX}
                             step={0.05}
                             onChange={(v) =>
                               setLoras((prev) => prev.map((p, j) => (j === i ? { ...p, weight: v } : p)))

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
-import type { DiffusionGenerateRequest, LoraSpecInput } from "../api.ts";
+import type { DiffusionGenerateRequest } from "../api.ts";
+import { activeLoras, LORA_WEIGHT_MAX, LORA_WEIGHT_MIN } from "../lib/lora-weights.ts";
 import {
   AUTOMATIC_SCHEDULE as AUTOMATIC,
   SCHEDULE_LABELS,
@@ -14,7 +15,6 @@ import { parseAxisValues, roundValue, type AxisValueType } from "./compare-value
 export const MAX_COMPARE_CELLS = 64;
 const STEPS_MAX = 100;
 const GUIDANCE_MAX = 20;
-const LORA_WEIGHT_MAX = 2;
 const SEED_MAX = Number.MAX_SAFE_INTEGER;
 
 export interface CompareSdControls {
@@ -199,7 +199,7 @@ export function availableAxes(ctx: CompareContext): AxisDef[] {
     ctx.loras.forEach((lora, index) => {
       const name = ctx.loras.length > 1 ? `LoRA weight: ${lora.label}` : "LoRA weight";
       axes.push(
-        numberAxis(`lora:${index}`, name, "float", 0, LORA_WEIGHT_MAX, "0, 0.5, 1", (c, v) => (c.loraWeights[index] = v), {
+        numberAxis(`lora:${index}`, name, "float", LORA_WEIGHT_MIN, LORA_WEIGHT_MAX, "0, 0.5, 1", (c, v) => (c.loraWeights[index] = v), {
           // Weighted cells run first: Speed Auto compiles on an adapter-free run, then refuses LoRA.
           cost: 4,
           shapeKey: (v) => (Number(v) === 0 ? "off" : "on"),
@@ -451,11 +451,10 @@ export function buildCellRequest(
   if (cell.baseShift !== undefined) req.base_shift = cell.baseShift;
   if (cell.maxShift !== undefined) req.max_shift = cell.maxShift;
   if (Object.keys(cell.loraWeights).length > 0) {
-    const loras: LoraSpecInput[] = ctx.loras
-      .map((l, i) => ({ id: l.id.trim(), weight: cell.loraWeights[i] ?? l.weight }))
-      .filter((l) => l.id && l.weight > 0);
-    // [] (not omitted): the server reads an omitted list as the load's adapters.
-    req.loras = loras;
+    // [] (not omitted) when every weight is 0: the server reads an omitted list as the load's adapters.
+    req.loras = activeLoras(
+      ctx.loras.map((l, i) => ({ id: l.id, weight: cell.loraWeights[i] ?? l.weight })),
+    );
   }
   if (cell.replacements.length > 0) {
     let prompt = req.prompt;

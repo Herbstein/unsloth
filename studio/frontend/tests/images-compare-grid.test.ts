@@ -280,11 +280,15 @@ test("LoRA weight targets one row; 0 drops it; the prompt enhancer is off for ev
       { id: "b/detail", weight: 0.5, label: "detail" },
     ],
   });
-  const p = plan([{ axisId: "lora:1", text: "0, 0.5, 1" }], ctx);
+  const p = plan([{ axisId: "lora:1", text: "0, -0.5, 1" }], ctx);
   const req = (i: number) =>
     buildCellRequest(p, i, base({ enhance_prompt: true }), ctx, { base: 1, keepRandom: false, seedFieldEmpty: false });
   assert.deepEqual(req(0).loras, [{ id: "a/style", weight: 1 }]);
-  // All weights at 0 must send [], since the server reads an omitted list as the load's adapters.
+  assert.deepEqual(req(1).loras, [
+    { id: "a/style", weight: 1 },
+    { id: "b/detail", weight: -0.5 },
+  ]);
+  // Every weight at 0 sends [] (none), not an omitted list, which the server reads as the load's adapters.
   const one = sdxl({ loraCapable: true, loras: [{ id: "a/style", weight: 1, label: "style" }] });
   const off = plan([{ axisId: "lora:0", text: "0, 1" }], one);
   assert.deepEqual(
